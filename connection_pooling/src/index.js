@@ -43,4 +43,23 @@ app.get("/unpooled", async (req, res) => {
   });
 });
 
-app.listen(9000, () => console.log("Server running on 9000"));
+const server = app.listen(9000, () => console.log("listening on port 9000"));
+
+const gracefulShutdown = async () => {
+  console.log("\nShutting down gracefully...");
+  
+  server.close(async () => {
+    console.log("Express server closed.");
+    
+    try {
+      await pool.end();
+      console.log("Database pool has ended.");
+      process.exit(0);
+    } catch (err) {
+      console.error("Error during pool shutdown", err);
+      process.exit(1);
+    }
+  });
+};
+
+process.on("SIGINT", gracefulShutdown);  // Triggered by Ctrl+C
