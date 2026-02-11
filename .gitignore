@@ -139,3 +139,8 @@ vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 
 connection_pooling/node_modules
+.vscode
+django_largeblobs/.tool-versions
+.DS_Store
+infra
+**/__pycache__
