@@ -1,0 +1,82 @@
+services:
+  postgres:
+    image: postgres:latest
+    container_name: postgres
+    environment:
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: pass@word1
+      # POSTGRES_DB: pooling_test
+      POSTGRES_DB: django_largeblobs
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks:
+      - pg_network
+
+  pgadmin:
+    image: dpage/pgadmin4
+    container_name: pgadmin
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@test.com
+      PGADMIN_DEFAULT_PASSWORD: pass@word1
+    ports:
+      - "8080:80"
+    networks:
+      - pg_network
+    volumes:
+      - pgadmin-data:/var/lib/pgadmin
+  localstack:
+    image: localstack/localstack
+    container_name: localstack
+    ports:
+      - "4566:4566"
+    environment:
+      - SERVICES=s3
+      - GATEWAY_LISTEN=0.0.0.0:4566
+    volumes:
+      - "./infra/localstack:/var/lib/localstack"
+    networks:
+      - lab_network
+
+  web:
+    build:
+      context: ./django_largeblobs
+      dockerfile: Dockerfile
+      # target: development
+    container_name: django_largeblobs
+    volumes:
+      - ./django_largeblobs:/code
+    ports:
+      - "8000:8000"
+      - "5678:5678"
+    environment:
+      - HOST=postgres
+      - POSTGRES_USER=admin
+      - POSTGRES_PASSWORD=pass@word1
+      - POSTGRES_DB=django_largeblobs
+      - AWS_ACCESS_KEY_ID=test
+      - AWS_SECRET_ACCESS_KEY=test
+      - AWS_DEFAULT_REGION=us-east-1
+      - S3_ENDPOINT_URL=http://localstack:4566
+      - PYDEVD_DISABLE_FILE_VALIDATION=1
+    depends_on:
+      - postgres
+      - localstack
+    networks:
+      - pg_network
+      - lab_network
+    command: >
+      python -m debugpy --listen 0.0.0.0:5678 --wait-for-client 
+      manage.py runserver 0.0.0.0:8000 --nothreading --noreload
+    # command: ["sh", "-c", "pip install debugpy -t /tmp && python /tmp/debugpy --wait-for-client --listen 0.0.0.0:5678 django_largeblobs/manage.py runserver 0.0.0.0:8000 --nothreading --noreload"]
+
+networks:
+  pg_network:
+    driver: bridge
+  lab_network:
+    driver: bridge
+
+volumes:
+  pgdata:
+  pgadmin-data:
